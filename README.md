@@ -57,7 +57,7 @@ Save, restart the app unless you started it with Hotswap Agent or the Dev Loop, 
 
 > When a task row is clicked, open a dialog showing its description, due date, and creation date, with a Close button.
 
-Copilot writes the dialog into `TaskListView.java` for you. Open the file — your new code is right there.
+Copilot writes the dialog into `HomeView.java` for you. Open the file — your new code is right there.
 
 ---
 
