@@ -52,7 +52,7 @@ class MandelbrotGl extends HTMLElement {
 
         shadow.replaceChildren(style, canvas);
 
-        const gl = canvas.getContext("webgl", {
+        const gl = canvas.getContext("webgl2", {
             alpha: false,
             antialias: false,
             depth: false,
@@ -79,14 +79,16 @@ class MandelbrotGl extends HTMLElement {
         const fragmentShaderSource = `
             precision highp float;
             
-            #define MAX_ITERATIONS 1000
+            #define MAX_ITERATIONS 3000
 
             uniform vec2 u_resolution;
             uniform vec2 u_center;
             uniform float u_zoom;
             uniform int u_iterations;
             
-            float escapeRadius = 2.0;
+            uniform sampler2D u_referenceOrbit
+            
+            float escapeRadius = 5.0;
 
             void main() {
                 
@@ -121,7 +123,7 @@ class MandelbrotGl extends HTMLElement {
                 vec3 mandelColor = vec3(0.0, 0.0, 0.0);
                 
                 if (escapeIteration > 0.0) {
-                    float v = escapeIteration / float(u_iterations);
+                    float v = sqrt(escapeIteration / float(u_iterations));
                     mandelColor = vec3(v, 0.0, 0.0);
                 }
 
@@ -245,6 +247,62 @@ class MandelbrotGl extends HTMLElement {
             program,
             "u_iterations"
         );
+
+        const referenceOrbitLocation = gl.getUniformLocation(
+            program,
+            "u_referenceOrbit"
+        );
+
+        // ----------------------------------------
+        // REFERENCE ORBIT TEXTURE
+        // ----------------------------------------
+
+        const orbitTexture = gl.createTexture();
+
+        gl.activeTexture(gl.TEXTURE0);
+
+        gl.bindTexture(
+            gl.TEXTURE_2D,
+            orbitTexture
+        );
+
+        gl.texParameteri(
+            gl.TEXTURE_2D,
+            gl.TEXTURE_MIN_FILTER,
+            gl.NEAREST
+        );
+
+        gl.texParameteri(
+            gl.TEXTURE_2D,
+            gl.TEXTURE_MAG_FILTER,
+            gl.NEAREST
+        );
+
+        gl.texParameteri(
+            gl.TEXTURE_2D,
+            gl.TEXTURE_WRAP_S,
+            gl.CLAMP_TO_EDGE
+        );
+
+        gl.texParameteri(
+            gl.TEXTURE_2D,
+            gl.TEXTURE_WRAP_T,
+            gl.CLAMP_TO_EDGE
+        );
+
+        gl.texImage2D(
+            gl.TEXTURE_2D,
+            0,
+            gl.RG32F,
+            (iterations + 1),
+            2,
+            0,
+            gl.RG,
+            gl.FLOAT,
+            null
+        );
+
+        gl.uniform1i(referenceOrbitLocation, 0);
 
         // ----------------------------------------
         // COLOR
@@ -444,6 +502,14 @@ class MandelbrotGl extends HTMLElement {
 
             animationId = requestAnimationFrame(animate);
         };
+
+        function calcReferenceOrbit(cx,cy) {
+            let orbit = new Array(2 * (iterations + 1));
+
+            for (let i = 0; i < iterations + 1; i++) {
+
+            }
+        }
 
         // ----------------------------------------
         // START
