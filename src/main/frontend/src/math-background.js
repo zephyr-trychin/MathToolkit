@@ -32,30 +32,33 @@ class MathBackground extends HTMLElement {
 
         shadow.append(style, canvas);
 
-        // Low-resolution canvas for faster Voronoi calculations
-        const buffer = document.createElement("canvas");
-        const bctx = buffer.getContext("2d");
-
         let width = 0;
         let height = 0;
+
+        const buffer = document.createElement("canvas");
+        const bctx = buffer.getContext("2d");
+        const scale = 1;
 
         let particles = [];
         let animationId;
         let frame = 0;
 
-        const scale = 0.2;
-        const particleCount = 45;
+        const particleCount = 90;
 
         const mouse = {
             x: -1000,
             y: -1000
         };
 
+        let scrollVelocity = 0;
+        let targetScrollVelocity = 0;
+        let lastScrollY = window.scrollY;
+
         // Generate a random blue color
         function randomBlue() {
-            const hue = 195 + Math.random() * 35;
-            const saturation = 65 + Math.random() * 25;
-            const lightness = 35 + Math.random() * 35;
+            const hue = 250 + Math.random() * 25;
+            const saturation = 30 + Math.random() * 10;
+            const lightness = 10 + Math.random() * 10;
 
             return {
                 h: hue,
@@ -93,10 +96,10 @@ class MathBackground extends HTMLElement {
             for (let i = 0; i < particleCount; i++) {
                 particles.push({
                     x: Math.random() * width,
-                    y: Math.random() * height,
+                    y: (Math.random() * height * 3) - height,
 
-                    vx: (Math.random() - 0.5) * 0.8,
-                    vy: (Math.random() - 0.5) * 0.8,
+                    vx: (Math.random() - 0.5) * 1.5,
+                    vy: (Math.random() - 0.5) * 1.5,
 
                     color: hslToRgb(
                         ...Object.values(randomBlue())
@@ -126,114 +129,61 @@ class MathBackground extends HTMLElement {
             createParticles();
         }
 
-        // Calculate Voronoi cells
-        function drawVoronoi() {
+        function drawVoronoi(x,y,w,h) {
+            const cx = x+w/2;
+            const cy = y+h/2;
+            const diameter = Math.sqrt(w * w + h * h);
 
-            const w = buffer.width;
-            const h = buffer.height;
+            let closest = [0,Infinity]
+            let secondClosest = [0,Infinity]
 
-            const image = bctx.createImageData(w, h);
-            const pixels = image.data;
-
-            // Scale particle positions to buffer coordinates
-            const sites = particles.map(p => ({
-                x: p.x * scale,
-                y: p.y * scale,
-                color: p.color
-            }));
-
-            for (let y = 0; y < h; y++) {
-                for (let x = 0; x < w; x++) {
-
-                    let closest = Infinity;
-                    let second = Infinity;
-                    let closestSite = null;
-
-                    // Find the two nearest particles
-                    for (const site of sites) {
-
-                        const dx = x - site.x;
-                        const dy = y - site.y;
-
-                        const distance = dx * dx + dy * dy;
-
-                        if (distance < closest) {
-                            second = closest;
-                            closest = distance;
-                            closestSite = site;
-                        } else if (distance < second) {
-                            second = distance;
-                        }
+            for (let i = 0; i < particles.length; i++) {
+                let p = particles[i];
+                let sqrDst = (p.x * scale - cx)**2 + (p.y * scale - cy)**2
+                if (sqrDst < secondClosest[1]) {
+                    if (sqrDst < closest[1]) {
+                        secondClosest = closest
+                        closest = [i, sqrDst]
+                    } else {
+                        secondClosest = [i, sqrDst]
                     }
-
-                    const index = (y * w + x) * 4;
-
-                    const color = closestSite.color;
-
-                    pixels[index] = color[0];
-                    pixels[index + 1] = color[1];
-                    pixels[index + 2] = color[2];
-                    pixels[index + 3] = 255;
                 }
             }
 
-            bctx.putImageData(image, 0, 0);
+            closest[1] = Math.sqrt(closest[1]);
+            secondClosest[1] = Math.sqrt(secondClosest[1]);
+
+            if (secondClosest[1] - closest[1] > diameter || (w < 1 && h < 1)) {
+                bctx.fillStyle = `rgb(${particles[closest[0]].color.join(",")})`;
+                bctx.fillRect(x,y,w,h);
+            } else {
+                drawVoronoi(x,y,w/2,h/2)
+                drawVoronoi(x + w/2,y,w/2,h/2)
+                drawVoronoi(x + w/2,y + h/2,w/2,h/2)
+                drawVoronoi(x,y + h/2,w/2,h/2)
+            }
         }
 
         // Move particles
         function updateParticles() {
+
+            scrollVelocity += (targetScrollVelocity - scrollVelocity) * 0.15;
+            targetScrollVelocity *= 0.85;
 
             for (const p of particles) {
 
                 p.x += p.vx;
                 p.y += p.vy;
 
+                p.y -= scrollVelocity * 0.15;
+
                 // Screen boundaries
                 if (p.x < 0 || p.x > width) p.vx *= -1;
-                if (p.y < 0 || p.y > height) p.vy *= -1;
+                if (p.y < -height) p.y = height * 2;
+                if (p.y > height *2) p.y = -height;
 
-                // Mouse interaction
-                const dx = p.x - mouse.x;
-                const dy = p.y - mouse.y;
 
-                const distance = Math.hypot(dx, dy);
-
-                if (distance < 180 && distance > 0) {
-
-                    const force =
-                        (1 - distance / 180) * 0.8;
-
-                    p.vx += dx / distance * force * 0.05;
-                    p.vy += dy / distance * force * 0.05;
-                }
-
-                // Keep movement controlled
-                p.vx *= 0.995;
-                p.vy *= 0.995;
-
-                const speed = Math.hypot(p.vx, p.vy);
-
-                if (speed > 1.2) {
-                    p.vx *= 1.2 / speed;
-                    p.vy *= 1.2 / speed;
-                }
             }
-        }
-
-        // Draw particle centers
-        function drawSites() {
-
-            for (const p of particles) {
-
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
-
-                ctx.fillStyle = "#ffffff";
-
-                ctx.fill();
-            }
-
-            ctx.shadowBlur = 0;
         }
 
         // Main animation
@@ -241,10 +191,7 @@ class MathBackground extends HTMLElement {
 
             updateParticles();
 
-            // Recalculate Voronoi every 3 frames
-            if (frame % 3 === 0) {
-                drawVoronoi();
-            }
+            drawVoronoi(0,0,buffer.width,buffer.height);
 
             ctx.clearRect(0, 0, width, height);
 
@@ -272,12 +219,20 @@ class MathBackground extends HTMLElement {
             mouse.y = -1000;
         }
 
+        function onScroll() {
+            const currentScrollY = window.scrollY;
+
+            targetScrollVelocity = currentScrollY - lastScrollY;
+
+            lastScrollY = currentScrollY;
+        }
+
         window.addEventListener("resize", resize);
         window.addEventListener("pointermove", onMouseMove);
         window.addEventListener("blur", onMouseLeave);
+        window.addEventListener("scroll", onScroll);
 
         resize();
-        drawVoronoi();
         animate();
 
         this.cleanup = () => {
