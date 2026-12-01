@@ -1,3 +1,4 @@
+import Decimal from 'decimal.js';
 
 class MandelbrotGl extends HTMLElement {
 
@@ -68,16 +69,20 @@ class MandelbrotGl extends HTMLElement {
         // SHADERS
         // ----------------------------------------
 
-        const vertexShaderSource = `
-            attribute vec2 a_position;
+        const vertexShaderSource = `#version 300 es
+            
+            in vec2 a_position;
 
             void main() {
                 gl_Position = vec4(a_position, 0.0, 1.0);
             }
         `;
 
-        const fragmentShaderSource = `
+        const fragmentShaderSource = `#version 300 es
+ 
             precision highp float;
+            
+            out vec4 fragColor; 
             
             #define MAX_ITERATIONS 3000
 
@@ -86,48 +91,46 @@ class MandelbrotGl extends HTMLElement {
             uniform float u_zoom;
             uniform int u_iterations;
             
-            uniform sampler2D u_referenceOrbit
+            uniform sampler2D u_referenceOrbit;    
             
-            float escapeRadius = 5.0;
+            vec2 complexMultiply(vec2 a, vec2 b) {
+                return vec2(
+                    a.x * b.x - a.y * b.y,
+                    a.y * b.x + a.x * b.y
+                );
+            }
 
             void main() {
                 
-                // Mandelbrot coordinates
-                
-                vec2 uv = (gl_FragCoord.xy - 0.5 * u_resolution) / u_resolution.y;
-
-                vec2 c = uv / pow(2.0, u_zoom) + u_center;
-                
-                vec2 z = vec2(0.0, 0.0);
-                
-                
-                float escapeIteration = -1.0;
+                vec2 deltaZ = vec2(0.0);
 
                 for (int i = 0; i < MAX_ITERATIONS; i++) {
                 
-                    if (i >= u_iterations) {
-                        break;
-                    }
+                    if (i >= u_iterations) break;
+                
+                    vec2 referenceZ = texelFetch(
+                        u_referenceOrbit,
+                        ivec2(i, 0),
+                        0
+                    ).rg;
+                
+                    deltaZ = 2.0 * complexMultiply(referenceZ, deltaZ)
+                           + complexMultiply(deltaZ, deltaZ)
+                           + deltaC;
+                
+                    vec2 actualZ = referenceZ + deltaZ;
                     
-                    z = vec2(
-                        z.x * z.x - z.y * z.y + c.x, 
-                        2.0 * z.x * z.y + c.y
-                    );
-                   
-                    if (dot(z, z) > escapeRadius * escapeRadius) {
-                        escapeIteration = float(i) + 1.0 - log2(log2(length(z)));
-                        break;
-                    }
                 }
                 
-                vec3 mandelColor = vec3(0.0, 0.0, 0.0);
+                fragColor = vec4(
+                    referenceValue.x + 0.75,
+                    referenceValue.y + 0.5,
+                    0.0,
+                    1.0
+                );
                 
-                if (escapeIteration > 0.0) {
-                    float v = sqrt(escapeIteration / float(u_iterations));
-                    mandelColor = vec3(v, 0.0, 0.0);
-                }
-
-                gl_FragColor = vec4(mandelColor, 1.0);
+               
+                return;
             }
         `;
 
@@ -294,8 +297,8 @@ class MandelbrotGl extends HTMLElement {
             gl.TEXTURE_2D,
             0,
             gl.RG32F,
-            (iterations + 1),
-            2,
+            (this.settings.iterations + 1),
+            1,
             0,
             gl.RG,
             gl.FLOAT,
@@ -503,12 +506,37 @@ class MandelbrotGl extends HTMLElement {
             animationId = requestAnimationFrame(animate);
         };
 
-        function calcReferenceOrbit(cx,cy) {
-            let orbit = new Array(2 * (iterations + 1));
+        function calcReferenceOrbit(cxf, cyf, iterations) {
+
+            let orbitValues = new Float32Array(2 * (iterations + 1));
+
+            let zx = new Decimal('0.0');
+            let zy = new Decimal('0.0');
+            let cx = new Decimal(cxf.toString());
+            let cy = new Decimal(cyf.toString());
+            let temp = new Decimal('0.0');
 
             for (let i = 0; i < iterations + 1; i++) {
 
+                orbitValues[2 * i] = Math.fround(zx.toNumber());
+                orbitValues[2 * i + 1] = Math.fround(zy.toNumber());
+
+                temp = zx.times(zx).minus(zy.times(zy)).plus(cx);
+                zy = zx.times(zy).times('2.0').plus(cy);
+                zx = temp;
             }
+
+            gl.texSubImage2D(
+                gl.TEXTURE_2D,
+                0,
+                0,
+                0,
+                (iterations + 1),
+                1,
+                gl.RG,
+                gl.FLOAT,
+                orbitValues
+            );
         }
 
         // ----------------------------------------
@@ -518,6 +546,8 @@ class MandelbrotGl extends HTMLElement {
         window.addEventListener("pointermove", onMouseMove);
         window.addEventListener("blur", onMouseLeave);
         this.addEventListener("wheel", onWheel, { passive: false });
+
+        calcReferenceOrbit(-0.743643887037151, 0.131825904205330, this.settings.iterations);
 
         animate();
 
