@@ -4,8 +4,8 @@ class MandelbrotGl extends HTMLElement {
 
     settings = {
         zoom: -1.0,
-        iterations: 500,
-        centerX: 0.5,
+        iterations: 2000,
+        centerX: -0.5,
         centerY: 0.0
     };
 
@@ -101,8 +101,14 @@ class MandelbrotGl extends HTMLElement {
             }
 
             void main() {
+            
+                float escapeIteration = -1.0;
                 
-                vec2 deltaZ = vec2(0.0);
+                vec2 deltaZ = vec2(0,0);
+                float scale = exp2(u_zoom);
+
+                vec2 deltaC = (gl_FragCoord.xy - u_resolution / 2.0) / u_resolution.y;
+                deltaC /= scale;
 
                 for (int i = 0; i < MAX_ITERATIONS; i++) {
                 
@@ -120,12 +126,26 @@ class MandelbrotGl extends HTMLElement {
                 
                     vec2 actualZ = referenceZ + deltaZ;
                     
+                    if(dot(actualZ, actualZ) > 25.0) {
+                        escapeIteration = float(i) + 1.0 - log2( log2( length(actualZ)));
+                        break;
+                      
+                    }
+                    
+                }
+                
+                vec3 mandelColor = vec3(0.0,0.0,0.0);
+                
+                if ( escapeIteration != -1.0) { 
+                    mandelColor = vec3(
+                                    sqrt(escapeIteration / float(u_iterations)),
+                                    0.0,
+                                    0.0
+                                );
                 }
                 
                 fragColor = vec4(
-                    referenceValue.x + 0.75,
-                    referenceValue.y + 0.5,
-                    0.0,
+                    mandelColor,
                     1.0
                 );
                 
@@ -465,6 +485,9 @@ class MandelbrotGl extends HTMLElement {
             // Adjust center to keep the cursor over the same point
             this.settings.centerX = pointX - uvX / newScale;
             this.settings.centerY = pointY - uvY / newScale;
+
+            //recalculate reference orbit
+            calcReferenceOrbit(this.settings.centerX, this.settings.centerY, this.settings.iterations);
         };
 
         // ----------------------------------------
@@ -547,8 +570,8 @@ class MandelbrotGl extends HTMLElement {
         window.addEventListener("blur", onMouseLeave);
         this.addEventListener("wheel", onWheel, { passive: false });
 
-        calcReferenceOrbit(-0.743643887037151, 0.131825904205330, this.settings.iterations);
 
+        calcReferenceOrbit(this.settings.centerX, this.settings.centerY, this.settings.iterations);
         animate();
 
         this.cleanup = () => {

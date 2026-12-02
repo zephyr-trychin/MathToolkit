@@ -65,9 +65,9 @@ public class HomeView extends VerticalLayout {
         content.add(card);
 
         Mandelbrot fractal = new Mandelbrot();
-        fractal.setCenter(0.5,0.0);
+        fractal.setCenter(-0.5,0.0);
         fractal.setZoom(-1.0);
-        fractal.setIterations(3000);
+        fractal.setIterations(2000);
 
         content.add(fractal);
 
