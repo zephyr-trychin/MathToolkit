@@ -88,10 +88,13 @@ class MandelbrotGl extends HTMLElement {
 
             uniform vec2 u_resolution;
             uniform vec2 u_center;
+            uniform vec2 u_reference;
             uniform float u_zoom;
             uniform int u_iterations;
             
-            uniform sampler2D u_referenceOrbit;    
+            uniform sampler2D u_referenceOrbit;  
+            
+            int iterationsUsed = 0;  
             
             vec2 complexMultiply(vec2 a, vec2 b) {
                 return vec2(
@@ -107,8 +110,11 @@ class MandelbrotGl extends HTMLElement {
                 vec2 deltaZ = vec2(0,0);
                 float scale = exp2(u_zoom);
 
-                vec2 deltaC = (gl_FragCoord.xy - u_resolution / 2.0) / u_resolution.y;
-                deltaC /= scale;
+                vec2 pixelOffset = (
+                    gl_FragCoord.xy - 0.5 * u_resolution
+                ) / (u_resolution.y * scale);
+                
+                vec2 deltaC = u_center - u_reference + pixelOffset;
 
                 for (int i = 0; i < MAX_ITERATIONS; i++) {
                 
@@ -119,12 +125,20 @@ class MandelbrotGl extends HTMLElement {
                         ivec2(i, 0),
                         0
                     ).rg;
-                
+                    
                     deltaZ = 2.0 * complexMultiply(referenceZ, deltaZ)
                            + complexMultiply(deltaZ, deltaZ)
                            + deltaC;
-                
-                    vec2 actualZ = referenceZ + deltaZ;
+                    
+                    vec2 referenceZNext = texelFetch(
+                        u_referenceOrbit,
+                        ivec2(i + 1, 0),
+                        0
+                    ).rg;
+                    
+                    vec2 actualZ = referenceZNext + deltaZ;
+                    
+                    iterationsUsed = i + 1;
                     
                     if(dot(actualZ, actualZ) > 25.0) {
                         escapeIteration = float(i) + 1.0 - log2( log2( length(actualZ)));
@@ -137,19 +151,15 @@ class MandelbrotGl extends HTMLElement {
                 vec3 mandelColor = vec3(0.0,0.0,0.0);
                 
                 if ( escapeIteration != -1.0) { 
-                    mandelColor = vec3(
-                                    sqrt(escapeIteration / float(u_iterations)),
-                                    0.0,
-                                    0.0
-                                );
+                    //mandelColor = vec3(sqrt(escapeIteration / float(u_iterations)),0.0,0.0);
+                    mandelColor = vec3(1.0,1.0,1.0);
                 }
                 
-                fragColor = vec4(
-                    mandelColor,
-                    1.0
-                );
+                float t = log(1.0 + float(iterationsUsed))
+                        / log(1.0 + float(u_iterations));
                 
-               
+                fragColor = vec4(vec3(t), 1.0);
+                               
                 return;
             }
         `;
@@ -274,6 +284,11 @@ class MandelbrotGl extends HTMLElement {
         const referenceOrbitLocation = gl.getUniformLocation(
             program,
             "u_referenceOrbit"
+        );
+
+        const referencePosLocation = gl.getUniformLocation(
+            program,
+            "u_reference"
         );
 
         // ----------------------------------------
@@ -529,7 +544,34 @@ class MandelbrotGl extends HTMLElement {
             animationId = requestAnimationFrame(animate);
         };
 
+        function resizeOrbitTexture(iterations) {
+            gl.bindTexture(gl.TEXTURE_2D,orbitTexture);
+
+            gl.texImage2D(
+                gl.TEXTURE_2D,
+                0,
+                gl.RG32F,
+                iterations +1,
+                1,
+                0,
+                gl.RG,
+                gl.FLOAT,
+                null
+            );
+        }
+
+
         function calcReferenceOrbit(cxf, cyf, iterations) {
+
+            console.log("Reference calculated. (" + cxf + " ," + cyf + ") at " + iterations + " iterations.");
+
+            gl.uniform2f(
+                referencePosLocation,
+                cxf,
+                cyf
+            );
+
+            resizeOrbitTexture(iterations);
 
             let orbitValues = new Float32Array(2 * (iterations + 1));
 
@@ -571,7 +613,7 @@ class MandelbrotGl extends HTMLElement {
         this.addEventListener("wheel", onWheel, { passive: false });
 
 
-        calcReferenceOrbit(this.settings.centerX, this.settings.centerY, this.settings.iterations);
+        calcReferenceOrbit(0,0, this.settings.iterations);
         animate();
 
         this.cleanup = () => {
