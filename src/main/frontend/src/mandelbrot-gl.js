@@ -102,6 +102,33 @@ class MandelbrotGl extends HTMLElement {
                     a.y * b.x + a.x * b.y
                 );
             }
+            
+            vec3 hslToRgb(vec3 hsl) {
+                float h = hsl.x;
+                float s = hsl.y;
+                float l = hsl.z;
+            
+                float c = (1.0 - abs(2.0 * l - 1.0)) * s;
+                float x = c * (1.0 - abs(mod(h * 6.0, 2.0) - 1.0));
+                float m = l - c / 2.0;
+            
+                vec3 rgb;
+            
+                if (h < 1.0 / 6.0)
+                    rgb = vec3(c, x, 0.0);
+                else if (h < 2.0 / 6.0)
+                    rgb = vec3(x, c, 0.0);
+                else if (h < 3.0 / 6.0)
+                    rgb = vec3(0.0, c, x);
+                else if (h < 4.0 / 6.0)
+                    rgb = vec3(0.0, x, c);
+                else if (h < 5.0 / 6.0)
+                    rgb = vec3(x, 0.0, c);
+                else
+                    rgb = vec3(c, 0.0, x);
+            
+                return rgb + vec3(m);
+            }
 
             void main() {
             
@@ -151,14 +178,14 @@ class MandelbrotGl extends HTMLElement {
                 vec3 mandelColor = vec3(0.0,0.0,0.0);
                 
                 if ( escapeIteration != -1.0) { 
-                    //mandelColor = vec3(sqrt(escapeIteration / float(u_iterations)),0.0,0.0);
-                    mandelColor = vec3(1.0,1.0,1.0);
+               
+                    mandelColor = hslToRgb(escapeIteration,1.0,0.5);
                 }
                 
                 float t = log(1.0 + float(iterationsUsed))
                         / log(1.0 + float(u_iterations));
                 
-                fragColor = vec4(vec3(t), 1.0);
+                fragColor = vec4(mandelColor, 1.0);
                                
                 return;
             }
@@ -563,7 +590,7 @@ class MandelbrotGl extends HTMLElement {
 
         function calcReferenceOrbit(cxf, cyf, iterations) {
 
-            console.log("Reference calculated. (" + cxf + " ," + cyf + ") at " + iterations + " iterations.");
+            console.log("Reference calculated. (" + cxf + " ," + cyf + ") at " + iterations + " iterations. Max texture: " + gl.getParameter(gl.MAX_TEXTURE_SIZE));
 
             gl.uniform2f(
                 referencePosLocation,
