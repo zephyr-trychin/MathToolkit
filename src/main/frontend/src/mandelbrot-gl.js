@@ -84,7 +84,7 @@ class MandelbrotGl extends HTMLElement {
             
             out vec4 fragColor; 
             
-            #define MAX_ITERATIONS 3000
+            #define MAX_ITERATIONS 8000
 
             uniform vec2 u_resolution;
             uniform vec2 u_center;
@@ -96,6 +96,79 @@ class MandelbrotGl extends HTMLElement {
             
             int iterationsUsed = 0;  
             
+            struct DSComplex {
+                vec2 real;
+                vec2 imag;
+            };
+            
+            vec2 dsAdd(vec2 a, vec2 b) {
+                float s = a.x + b.x;
+            
+                float v = s - a.x;
+            
+                float e = (a.x - (s - v))
+                        + (b.x - v)
+                        + a.y + b.y;
+            
+                float result = s + e;
+                float error = e - (result - s);
+            
+                return vec2(result, error);
+            }
+            
+            vec2 dsMul(vec2 a, vec2 b) {
+                const float SPLITTER = 4097.0;
+            
+                float p = a.x * b.x;
+            
+                float ca = SPLITTER * a.x;
+                float cb = SPLITTER * b.x;
+            
+                float aHi = ca - (ca - a.x);
+                float aLo = a.x - aHi;
+            
+                float bHi = cb - (cb - b.x);
+                float bLo = b.x - bHi;
+            
+                float error =
+                    ((aHi * bHi - p)
+                    + aHi * bLo
+                    + aLo * bHi)
+                    + aLo * bLo;
+            
+                error += a.x * b.y + a.y * b.x;
+            
+                float result = p + error;
+                float residual = error - (result - p);
+            
+                return vec2(result, residual);
+            }
+            
+            DSComplex dsComplexAdd(DSComplex a, DSComplex b) {
+                DSComplex result;
+            
+                result.real = dsAdd(a.real, b.real);
+                result.imag = dsAdd(a.imag, b.imag);
+            
+                return result;
+            }
+            
+            DSComplex dsComplexMul(DSComplex a, DSComplex b) {
+                DSComplex result;
+            
+                result.real = dsAdd(
+                    dsMul(a.real, b.real),
+                    -dsMul(a.imag, b.imag)
+                );
+            
+                result.imag = dsAdd(
+                    dsMul(a.real, b.imag),
+                    dsMul(a.imag, b.real)
+                );
+            
+                return result;
+            }
+            
             vec2 complexMultiply(vec2 a, vec2 b) {
                 return vec2(
                     a.x * b.x - a.y * b.y,
@@ -103,31 +176,76 @@ class MandelbrotGl extends HTMLElement {
                 );
             }
             
-            vec3 hslToRgb(vec3 hsl) {
-                float h = hsl.x;
-                float s = hsl.y;
-                float l = hsl.z;
+            vec3 sRGBtoOKLAB(vec3 c) {
+                // sRGB -> Linear RGB
+                vec3 low = c / 12.92;
+                vec3 high = pow((c + 0.055) / 1.055, vec3(2.4));
+                c = mix(high, low, lessThanEqual(c, vec3(0.04045)));
             
-                float c = (1.0 - abs(2.0 * l - 1.0)) * s;
-                float x = c * (1.0 - abs(mod(h * 6.0, 2.0) - 1.0));
-                float m = l - c / 2.0;
+                // Linear RGB -> LMS
+                float l = 0.4122214708*c.r + 0.5363325363*c.g + 0.0514459929*c.b;
+                float m = 0.2119034982*c.r + 0.6806995451*c.g + 0.1073969566*c.b;
+                float s = 0.0883024619*c.r + 0.2817188376*c.g + 0.6299787005*c.b;
             
-                vec3 rgb;
+                // Cube root
+                vec3 v = pow(max(vec3(l, m, s), vec3(0.0)), vec3(1.0/3.0));
             
-                if (h < 1.0 / 6.0)
-                    rgb = vec3(c, x, 0.0);
-                else if (h < 2.0 / 6.0)
-                    rgb = vec3(x, c, 0.0);
-                else if (h < 3.0 / 6.0)
-                    rgb = vec3(0.0, c, x);
-                else if (h < 4.0 / 6.0)
-                    rgb = vec3(0.0, x, c);
-                else if (h < 5.0 / 6.0)
-                    rgb = vec3(x, 0.0, c);
-                else
-                    rgb = vec3(c, 0.0, x);
+                // LMS -> Oklab
+                return vec3(
+                    0.2104542553*v.x + 0.7936177850*v.y - 0.0040720468*v.z,
+                    1.9779984951*v.x - 2.4285922050*v.y + 0.4505937099*v.z,
+                    0.0259040371*v.x + 0.7827717662*v.y - 0.8086757660*v.z
+                );
+            }
             
-                return rgb + vec3(m);
+            
+            vec3 OKLABtoSRGB(vec3 c) {
+                // Oklab -> LMS
+                float l = c.x + 0.3963377774*c.y + 0.2158037573*c.z;
+                float m = c.x - 0.1055613458*c.y - 0.0638541728*c.z;
+                float s = c.x - 0.0894841775*c.y - 1.2914855480*c.z;
+            
+                // Cube
+                l = l*l*l;
+                m = m*m*m;
+                s = s*s*s;
+            
+                // LMS -> Linear RGB
+                vec3 rgb = vec3(
+                     4.0767416621*l - 3.3077115913*m + 0.2309699292*s,
+                    -1.2684380046*l + 2.6097574011*m - 0.3413193965*s,
+                    -0.0041960863*l - 0.7034186147*m + 1.7076147010*s
+                );
+            
+                // Linear RGB -> sRGB
+                vec3 low = rgb * 12.92;
+                vec3 high = 1.055 * pow(max(rgb, vec3(0.0)), vec3(1.0/2.4)) - 0.055;
+            
+                return mix(high, low, lessThanEqual(rgb, vec3(0.0031308)));
+            }
+            
+            vec3 iterationToPalette (float iteration, float iterationsPerColor) {
+                vec3 colors[6] = vec3[](
+                    vec3(46, 45, 36) / 256.0,
+                    vec3(211, 198, 180) / 256.0,
+                    vec3(74, 82, 54) / 256.0,
+                    vec3(181, 137, 84) / 256.0,
+                    vec3(133, 70, 39) / 256.0,
+                    vec3(240, 225, 205) / 256.0
+                );
+                
+                float temp = mod(iteration, iterationsPerColor * float(colors.length())) / iterationsPerColor; 
+                int color1 = int(floor(temp));
+                int color2 = (color1 + 1) % colors.length();
+                
+                return OKLABtoSRGB(
+                    mix(
+                        sRGBtoOKLAB(colors[color1]),
+                        sRGBtoOKLAB(colors[color2]),
+                        fract(temp)
+                    )
+                );
+                
             }
 
             void main() {
@@ -179,11 +297,10 @@ class MandelbrotGl extends HTMLElement {
                 
                 if ( escapeIteration != -1.0) { 
                
-                    mandelColor = hslToRgb(escapeIteration,1.0,0.5);
+                    mandelColor = iterationToPalette(escapeIteration,100.0);
                 }
                 
-                float t = log(1.0 + float(iterationsUsed))
-                        / log(1.0 + float(u_iterations));
+                float t = log(1.0 + float(iterationsUsed)) / log(1.0 + float(u_iterations));
                 
                 fragColor = vec4(mandelColor, 1.0);
                                
@@ -445,6 +562,15 @@ class MandelbrotGl extends HTMLElement {
             ];
         }
 
+        function splitDouble(value) {
+            const high = Number(value);
+            const low = Number(
+                value.minus(new Decimal(high.toString()))
+            );
+
+            return [high, low];
+        }
+
         // ----------------------------------------
         // RESIZE
         // ----------------------------------------
@@ -485,6 +611,31 @@ class MandelbrotGl extends HTMLElement {
         // ----------------------------------------
         // INPUT
         // ----------------------------------------
+
+        const onMouseClick = (e) => {
+
+            // Mouse position relative to the Mandelbrot window
+            const rect = this.getBoundingClientRect();
+
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+
+            // Convert mouse position to shader coordinates
+            const uvX = (mouseX - rect.width / 2) / rect.height;
+            const uvY = (rect.height / 2 - mouseY) / rect.height;
+
+            // Calculate the complex coordinate under the cursor
+            const oldScale = Math.pow(2, this.settings.zoom);
+
+            const pointX = uvX / oldScale + this.settings.centerX;
+            const pointY = uvY / oldScale + this.settings.centerY;
+
+            calcReferenceOrbit(
+                pointX,
+                pointY,
+                this.settings.iterations
+            );
+        }
 
         function onMouseMove(e) {
 
@@ -529,7 +680,7 @@ class MandelbrotGl extends HTMLElement {
             this.settings.centerY = pointY - uvY / newScale;
 
             //recalculate reference orbit
-            calcReferenceOrbit(this.settings.centerX, this.settings.centerY, this.settings.iterations);
+            //calcReferenceOrbit(this.settings.centerX, this.settings.centerY, this.settings.iterations);
         };
 
         // ----------------------------------------
@@ -638,6 +789,7 @@ class MandelbrotGl extends HTMLElement {
         window.addEventListener("pointermove", onMouseMove);
         window.addEventListener("blur", onMouseLeave);
         this.addEventListener("wheel", onWheel, { passive: false });
+        this.addEventListener("click", onMouseClick);
 
 
         calcReferenceOrbit(0,0, this.settings.iterations);
@@ -649,7 +801,7 @@ class MandelbrotGl extends HTMLElement {
 
             window.removeEventListener("pointermove", onMouseMove);
             window.removeEventListener("blur", onMouseLeave);
-            window.removeEventListener("wheel", onWheel);
+            this.removeEventListener("wheel", onWheel);
             observer.disconnect();
         };
     }
@@ -665,3 +817,4 @@ class MandelbrotGl extends HTMLElement {
 if (!customElements.get("mandelbrot-gl")) {
     customElements.define("mandelbrot-gl", MandelbrotGl);
 }
+
