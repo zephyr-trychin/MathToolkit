@@ -11,7 +11,7 @@ public class Mandelbrot extends Component {
     public Mandelbrot() {
         getElement().getStyle()
                 .set("display", "block")
-                .set("width", "600px")
+                .set("width", "800px")
                 .set("height", "600px");
     }
 
