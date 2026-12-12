@@ -6,7 +6,8 @@ class MandelbrotGl extends HTMLElement {
         zoom: -1.0,
         iterations: 2000,
         centerX: Decimal("-0.5"),
-        centerY: Decimal("0.0")
+        centerY: Decimal("0.0"),
+        colorScheme: ['ffffff','000000','ff88ff']
     };
 
     set zoom(value) {
@@ -30,7 +31,7 @@ class MandelbrotGl extends HTMLElement {
         this.initialized = true;
 
         const shadow = this.shadowRoot ||
-            this.attachShadow({ mode: "open" });
+            this.attachShadow({mode: "open"});
 
         const canvas = document.createElement("canvas");
 
@@ -93,6 +94,7 @@ class MandelbrotGl extends HTMLElement {
             uniform vec2 u_pixelScale;
             uniform int u_iterations;
             uniform sampler2D u_referenceOrbit;
+            uniform sampler2D u_colorScheme;
             
             // Output
             out vec4 fragColor;
@@ -242,14 +244,28 @@ class MandelbrotGl extends HTMLElement {
                     vec3(156, 91, 72) / 256.0
                 );
                 
-                float temp = mod(iteration, iterationsPerColor * float(colors.length())) / iterationsPerColor; 
-                int color1 = int(floor(temp));
-                int color2 = (color1 + 1) % colors.length();
+                int numColors = textureSize(u_colorScheme, 0).x;
+                
+                float temp = mod(iteration, iterationsPerColor * float(numColors)) / iterationsPerColor; 
+                int index1 = int(floor(temp));
+                int index2 = (index1 + 1) % numColors;
+                
+                vec3 color1 = texelFetch(
+                    u_colorScheme,
+                    ivec2(index1, 0),
+                    0
+                ).rgb;
+                
+                vec3 color2 = texelFetch(
+                    u_colorScheme,
+                    ivec2(index2, 0),
+                    0
+                ).rgb;
                 
                 return OKLABtoSRGB(
                     mix(
-                        sRGBtoOKLAB(colors[color1]),
-                        sRGBtoOKLAB(colors[color2]),
+                        sRGBtoOKLAB(color1),
+                        sRGBtoOKLAB(color2),
                         fract(temp)
                     )
                 );
@@ -438,7 +454,7 @@ class MandelbrotGl extends HTMLElement {
         const vertices = new Float32Array([
             -1, -1,
             3, -1,
-            -1,  3
+            -1, 3
         ]);
 
         const buffer = gl.createBuffer();
@@ -506,6 +522,11 @@ class MandelbrotGl extends HTMLElement {
             "u_referenceOrbit"
         );
 
+        const colorSchemeLocation = gl.getUniformLocation(
+            program,
+            "u_colorScheme"
+        );
+
         const referenceXLocation = gl.getUniformLocation(
             program,
             "u_referenceX"
@@ -517,7 +538,7 @@ class MandelbrotGl extends HTMLElement {
         );
 
         // ----------------------------------------
-        // REFERENCE ORBIT TEXTURE
+        // TEXTURES
         // ----------------------------------------
 
         const orbitTexture = gl.createTexture();
@@ -567,6 +588,16 @@ class MandelbrotGl extends HTMLElement {
 
         gl.uniform1i(referenceOrbitLocation, 0);
 
+        const colorScheme = gl.createTexture();
+
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, colorScheme);
+
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+
+        gl.uniform1i(colorSchemeLocation, 1);
+
         // ----------------------------------------
         // COLOR
         // ----------------------------------------
@@ -614,8 +645,8 @@ class MandelbrotGl extends HTMLElement {
             g /= 255;
             b /= 255;
 
-            const low = Math.min(r,g,b);
-            const high = Math.max(r,g,b);
+            const low = Math.min(r, g, b);
+            const high = Math.max(r, g, b);
             const diff = high - low;
 
             let h, s, l = (high + low) / 2;
@@ -627,16 +658,16 @@ class MandelbrotGl extends HTMLElement {
             }
 
             if (high === r) {
-                h = 60 * (((g-b) / diff) % 6);
+                h = 60 * (((g - b) / diff) % 6);
             } else if (high === g) {
-                h = 60 * (((b-r) / diff) + 2);
+                h = 60 * (((b - r) / diff) + 2);
             } else {
-                h = 60 * (((r-g) / diff) + 4);
+                h = 60 * (((r - g) / diff) + 4);
             }
 
             if (h < 0) h += 360;
 
-            return[
+            return [
                 Math.round(h),
                 Math.round(s * 100),
                 Math.round(l * 100)
@@ -780,6 +811,38 @@ class MandelbrotGl extends HTMLElement {
         // ANIMATION
         // ----------------------------------------
 
+        function hexToRgb(hex) {
+            let bigint = parseInt(hex, 16);
+            let r = Number((bigint >> 16) & 255) / 256.0;
+            let g = Number((bigint >> 8) & 255) / 256.0;
+            let b = Number(bigint & 255) / 256.0;
+
+            return [r, g, b];
+        }
+
+        function updateColorScheme(hexList) {
+            const colorList = [];
+
+            for (const hex of hexList) {
+                colorList.push(...hexToRgb(hex));
+            }
+
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, colorScheme);
+
+            gl.texImage2D(
+                gl.TEXTURE_2D,
+                0,
+                gl.RGB32F,
+                hexList.length,
+                1,
+                0,
+                gl.RGB,
+                gl.FLOAT,
+                new Float32Array(colorList)
+            );
+        }
+
         let animationId;
 
         const animate = () => {
@@ -790,7 +853,6 @@ class MandelbrotGl extends HTMLElement {
                 gl.getUniformLocation(program, "u_time"),
                 (performance.now() / 1000.0) * iterationsPerSecond
             );
-
 
             gl.uniform2f(
                 resolutionLocation,
@@ -842,11 +904,14 @@ class MandelbrotGl extends HTMLElement {
                 3
             );
 
+            updateColorScheme(this.settings.colorScheme);
+
             animationId = requestAnimationFrame(animate);
         };
 
         function resizeOrbitTexture(iterations) {
-            gl.bindTexture(gl.TEXTURE_2D,orbitTexture);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, orbitTexture);
 
             gl.texImage2D(
                 gl.TEXTURE_2D,
@@ -863,6 +928,9 @@ class MandelbrotGl extends HTMLElement {
 
 
         function calcReferenceOrbit(cx, cy, iterations) {
+
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, orbitTexture);
 
             console.log("Reference calculated. (" + cx + " ," + cy + ") at " + iterations + " iterations. Max texture: " + gl.getParameter(gl.MAX_TEXTURE_SIZE));
 
@@ -927,11 +995,11 @@ class MandelbrotGl extends HTMLElement {
 
         window.addEventListener("pointermove", onMouseMove);
         window.addEventListener("blur", onMouseLeave);
-        this.addEventListener("wheel", onWheel, { passive: false });
+        this.addEventListener("wheel", onWheel, {passive: false});
         this.addEventListener("click", onMouseClick);
 
 
-        calcReferenceOrbit(new Decimal(0),new Decimal(0), this.settings.iterations);
+        calcReferenceOrbit(new Decimal(0), new Decimal(0), this.settings.iterations);
         animate();
 
         this.cleanup = () => {
