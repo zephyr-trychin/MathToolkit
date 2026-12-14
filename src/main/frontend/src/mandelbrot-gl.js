@@ -26,6 +26,10 @@ class MandelbrotGl extends HTMLElement {
         this.settings.centerY = Decimal(value);
     }
 
+    set colorScheme(value) {
+        this.settings.colorScheme = value;
+    }
+
     connectedCallback() {
         if (this.initialized) return;
         this.initialized = true;
@@ -43,6 +47,8 @@ class MandelbrotGl extends HTMLElement {
                 display: block;
                 width: 400px;
                 height: 300px;
+               
+                overflow: hidden;
             }
 
             canvas {
@@ -236,13 +242,6 @@ class MandelbrotGl extends HTMLElement {
             }
             
             vec3 iterationToPalette (float iteration, float iterationsPerColor) {
-                vec3 colors[5] = vec3[](
-                    vec3(66, 112, 101) / 256.0,
-                    vec3(144, 161, 158) / 256.0,
-                    vec3(208, 217, 212) / 256.0,
-                    vec3(186, 159, 140) / 256.0,
-                    vec3(156, 91, 72) / 256.0
-                );
                 
                 int numColors = textureSize(u_colorScheme, 0).x;
                 
@@ -598,6 +597,8 @@ class MandelbrotGl extends HTMLElement {
 
         gl.uniform1i(colorSchemeLocation, 1);
 
+        updateColorScheme(this.settings.colorScheme);
+
         // ----------------------------------------
         // COLOR
         // ----------------------------------------
@@ -844,6 +845,7 @@ class MandelbrotGl extends HTMLElement {
         }
 
         let animationId;
+        let lastPalette;
 
         const animate = () => {
 
@@ -904,7 +906,10 @@ class MandelbrotGl extends HTMLElement {
                 3
             );
 
-            updateColorScheme(this.settings.colorScheme);
+            if (this.settings.colorScheme !== lastPalette) {
+                updateColorScheme(this.settings.colorScheme);
+                lastPalette = this.settings.colorScheme;
+            }
 
             animationId = requestAnimationFrame(animate);
         };

@@ -17,7 +17,8 @@
     "proj4": "2.21.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router": "8.5.1"
+    "react-router": "8.5.1",
+    "vanilla-colorful": "0.7.2"
   },
   "devDependencies": {
     "@babel/core": "7.29.7",
@@ -70,7 +71,8 @@
       "proj4": "2.21.0",
       "react": "19.3.1",
       "react-dom": "19.3.1",
-      "react-router": "8.5.1"
+      "react-router": "8.5.1",
+      "vanilla-colorful": "0.7.2"
     },
     "devDependencies": {
       "@babel/core": "7.29.7",
@@ -107,7 +109,7 @@
       "vite": "8.3.5",
       "vite-plugin-checker": "0.14.5"
     },
-    "hash": "8e701d3c3c422220aeb03087e2ef985aeb9a2e3028b0f6c3e28f251a83fbfe9c"
+    "hash": "b0a1d2a797ff46caa352cbc308febcc91409557458db2c1c434dafb8dc78e713"
   },
   "overrides": {
     "@vaadin/a11y-base": "25.3.5",
@@ -194,6 +196,7 @@
     "proj4": "$proj4",
     "react": "$react",
     "react-dom": "$react-dom",
-    "react-router": "$react-router"
+    "react-router": "$react-router",
+    "vanilla-colorful": "$vanilla-colorful"
   }
 }
