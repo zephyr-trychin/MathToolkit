@@ -35,4 +35,25 @@ public class Mandelbrot extends Component {
         getElement().setProperty("centerX", x);
         getElement().setProperty("centerY", y);
     }
+
+    public void setSize(int w, int h) {
+
+        String wStr, hStr;
+
+        if (w == -1) {
+            wStr = "100%";
+        } else {
+            wStr = w + "px";
+        }
+
+        if (h == -1) {
+            hStr = "100%";
+        } else {
+            hStr = h + "px";
+        }
+
+        getElement().getStyle()
+                .set("width", wStr)
+                .set("height", hStr);
+    }
 }

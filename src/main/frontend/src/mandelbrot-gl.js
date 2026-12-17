@@ -813,7 +813,7 @@ class MandelbrotGl extends HTMLElement {
         // ----------------------------------------
 
         function hexToRgb(hex) {
-            let bigint = parseInt(hex, 16);
+            let bigint = parseInt(hex.replace("#", ""), 16);
             let r = Number((bigint >> 16) & 255) / 256.0;
             let g = Number((bigint >> 8) & 255) / 256.0;
             let b = Number(bigint & 255) / 256.0;

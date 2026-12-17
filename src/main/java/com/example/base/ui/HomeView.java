@@ -1,7 +1,10 @@
 package com.example.base.ui;
 
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.*;
+import com.vaadin.flow.component.icon.Icon;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
@@ -12,10 +15,19 @@ import com.vaadin.flow.component.html.Input;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.data.value.ValueChangeMode;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 @Route("home")
 public class HomeView extends VerticalLayout {
 
+    VerticalLayout swatchList = new VerticalLayout();
+    ColorPicker colorPicker = new ColorPicker();
+
     public HomeView() {
+
+
         getStyle()
                 .set("position", "relative")
                 .set("isolation", "isolate")
@@ -44,30 +56,39 @@ public class HomeView extends VerticalLayout {
         HorizontalLayout mandelbrot = new HorizontalLayout();
 
         Mandelbrot fractal = new Mandelbrot();
-        fractal.setCenter(-0.5,0.0);
+        fractal.setCenter(-0.5, 0.0);
         fractal.setZoom(-1.0);
         fractal.setIterations(3000);
-        fractal.setColorScheme(new String[]{"F9DBBD", "FCA17D","DA627D","9A348E","0D0628"});
+        fractal.setSize(1200,800);
 
-        ColorPicker picker = new ColorPicker();
+        PaletteEditor paletteEditor = new PaletteEditor(
+                List.of(
+                        "#F9DBBD",
+                        "#FCA17D",
+                        "#DA627D",
+                        "#9A348E",
+                        "#0D0628"
+                ),
+                colors -> {
+                    fractal.setColorScheme(
+                            colors.toArray(new String[0])
+                    );
+                }
+        );
 
-        Span colorDisplay = new Span(picker.getColor());
-
-        picker.addColorChangeListener(event -> {
+        colorPicker.addColorChangeListener(event -> {
             String selectedColor = event.getColor();
 
-            colorDisplay.setText(selectedColor);
-
-            System.out.println(selectedColor);
         });
 
-        content.add(picker, colorDisplay);
+        HorizontalLayout editor = new HorizontalLayout(fractal, paletteEditor);
 
-        content.add(fractal);
+        content.add(editor);
 
         add(new Div("Scroll test"));
         setHeight("2000px");
 
         add(background, content);
     }
+
 }
