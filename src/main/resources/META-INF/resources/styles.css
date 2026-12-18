@@ -27,3 +27,18 @@ vaadin-side-nav:has(vaadin-side-nav-item:only-child)::after {
     min-width: 100%;
     white-space: normal;
 }
+
+vaadin-tab {
+    color: #ffffff;
+    background-color: #888888;
+}
+
+vaadin-tab[selected] {
+    color: #000000;
+    background-color: #ffffff;
+}
+
+vaadin-tabsheet {
+    background-color: #444444;
+}
+

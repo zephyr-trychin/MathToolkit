@@ -1,12 +1,15 @@
 package com.example.base.ui;
 
+
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Tag;
 import com.vaadin.flow.component.dependency.JsModule;
 
+
 @Tag("mandelbrot-gl")
 @JsModule("./src/mandelbrot-gl.js")
 public class Mandelbrot extends Component {
+
 
     public Mandelbrot() {
         getElement().getStyle()
@@ -16,9 +19,11 @@ public class Mandelbrot extends Component {
                 .set("border-radius", "12px");
     }
 
+
     public void setZoom(double zoom) {
         getElement().setProperty("zoom", zoom);
     }
+
 
     public void setColorScheme(String[] colors) {
         getElement().executeJs(
@@ -27,18 +32,28 @@ public class Mandelbrot extends Component {
         );
     }
 
+
+    public void setReferenceLoc(String refX, String refY) {
+
+    }
+
+
     public void setIterations(int iterations) {
         getElement().setProperty("iterations", iterations);
     }
 
-    public void setCenter(double x, double y) {
+
+    public void setCenter(String x, String y) {
         getElement().setProperty("centerX", x);
         getElement().setProperty("centerY", y);
     }
 
+
     public void setSize(int w, int h) {
 
+
         String wStr, hStr;
+
 
         if (w == -1) {
             wStr = "100%";
@@ -46,11 +61,13 @@ public class Mandelbrot extends Component {
             wStr = w + "px";
         }
 
+
         if (h == -1) {
             hStr = "100%";
         } else {
             hStr = h + "px";
         }
+
 
         getElement().getStyle()
                 .set("width", wStr)
